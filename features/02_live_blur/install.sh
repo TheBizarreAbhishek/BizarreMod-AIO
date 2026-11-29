@@ -3,7 +3,7 @@
 # Sets correct permissions on patched SurfaceFlinger binary and blur libs.
 # Author: Abhishek babu
 
-MODDIR="${0%/*}"
+MODDIR="${1:-${0%/*}}"
 
 ui_print() { echo "$1"; }
 

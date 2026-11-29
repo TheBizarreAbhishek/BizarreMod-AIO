@@ -3,9 +3,10 @@
 # Downloads SmartManagerCN APK from GitHub Release (fetched from Samsung Galaxy Store).
 # Author: Abhishek babu
 
-MODDIR="${0%/*}"
+MODDIR="${1:-${0%/*}}"
 MODPATH="$MODDIR"
 GITHUB_REPO="TheBizarreAbhishek/BizarreMod-AIO"
+CACHE_APK="/data/adb/bizarre_aio/cache/SmartManagerCN.apk"
 
 # ── APK config (auto-updated by GitHub Actions workflow) ──────────────────────
 APK_URL="https://github.com/TheBizarreAbhishek/BizarreMod-AIO/releases/download/v1.0.0/com.samsung.android.sm_cn-15.1.03.18.apk"
@@ -90,11 +91,15 @@ echo "  ╚═══════════════════════
 echo ""
 SEP
 
-mkdir -p "$APK_DIR"
+mkdir -p "$APK_DIR" "$(dirname "$CACHE_APK")"
 
 # Step 1: Check if APK already cached
-if [ -f "$APK_OUT" ] && [ -s "$APK_OUT" ]; then
-    I "Cached SmartManagerCN APK found — skipping download."
+if [ -f "$CACHE_APK" ] && [ -s "$CACHE_APK" ]; then
+    I "Cached SmartManagerCN APK found — copying to overlay."
+    cp -f "$CACHE_APK" "$APK_OUT"
+elif [ -f "$APK_OUT" ] && [ -s "$APK_OUT" ]; then
+    I "SmartManagerCN APK found in overlay — caching."
+    cp -f "$APK_OUT" "$CACHE_APK"
 else
     I "Checking internet..."
     if ! check_net; then
@@ -117,11 +122,12 @@ else
 
     S "Downloading China Smart Manager APK (~39 MB)..."
     I "Source: $DOWNLOAD_URL"
-    if ! download_apk "$DOWNLOAD_URL" "$APK_OUT"; then
+    if ! download_apk "$DOWNLOAD_URL" "$CACHE_APK"; then
         E "Download failed. Check internet and re-flash."
-        rm -f "$APK_OUT"
+        rm -f "$CACHE_APK"
         exit 1
     fi
+    cp -f "$CACHE_APK" "$APK_OUT"
     OK "Download complete ($(du -sh "$APK_OUT" 2>/dev/null | cut -f1))"
 fi
 
@@ -151,8 +157,8 @@ for dc_name in SmartManager_v5 SmartManager SecSmartManager; do
     fi
 done
 
-# Step 5: pm install (if pm is available = running in system, not recovery)
-if command -v pm >/dev/null 2>&1; then
+# Step 5: pm install (only when Android system is booted, not during post-fs-data/recovery)
+if [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ] && command -v pm >/dev/null 2>&1; then
     SEP
     S "Installing via pm..."
     out=$(pm install -r -d -g "$APK_OUT" 2>&1)
