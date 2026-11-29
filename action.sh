@@ -1,7 +1,10 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
-CFG_FILE="/data/adb/bizarre_aio/config.env"
-CAT_FILE="/data/adb/bizarre_aio/catalog.tsv"
+CFG_DIR="/data/adb/bizarre_aio"
+CFG_FILE="$CFG_DIR/config.env"
+CAT_FILE="$CFG_DIR/catalog.tsv"
+
+. "$MODDIR/menu.sh"
 [ -f "$CFG_FILE" ] && . "$CFG_FILE"
 [ -f "$CAT_FILE" ] || CAT_FILE="$MODDIR/catalog.tsv"
 
@@ -15,10 +18,10 @@ if [ -f "$CAT_FILE" ]; then
     eval "en=\${FEAT_${fid}:-0}"
     if [ "$fstat" = "template" ]; then
       echo "  [SOON    ] $fname"
-    elif [ ! -d "$MODDIR/features/$fdir" ]; then
-      echo "  [CLOUD   ] $fname (not downloaded)"
-    elif [ "$en" = "1" ]; then
+    elif [ "$en" = "1" ] && [ -f "$MODDIR/features/$fdir/.pkg_installed" ]; then
       echo "  [ACTIVE  ] $fname (v$fver)"
+    elif [ "$en" = "1" ]; then
+      echo "  [PENDING ] $fname (needs sync)"
     else
       echo "  [DISABLED] $fname"
     fi
@@ -26,15 +29,28 @@ if [ -f "$CAT_FILE" ]; then
 fi
 
 echo "------------------------------------------"
-echo "- Syncing catalog & enabled features..."
-sh "$MODDIR/fetch.sh" catalog >/dev/null 2>&1
-sh "$MODDIR/compose.sh" --live
+echo "  [Vol+] Reconfigure (Install / Uninstall / Skip)"
+echo "  [Vol-] Sync from GitHub (auto in 8s)"
+echo "------------------------------------------"
 
-[ "${FEAT_camera:-0}" = "1" ] && [ -f "$MODDIR/features/01_camera/apply.sh" ] && sh "$MODDIR/features/01_camera/apply.sh" --live
-[ "${FEAT_smooth_ui:-0}" = "1" ] && [ -f "$MODDIR/features/03_smooth_ui/service.sh" ] && sh "$MODDIR/features/03_smooth_ui/service.sh" --now
-[ "${FEAT_debloater:-0}" = "1" ] && [ -f "$MODDIR/features/04_debloater/service.sh" ] && sh "$MODDIR/features/04_debloater/service.sh" --now
+if choose_vol 8 DOWN; then
+  sh "$MODDIR/fetch.sh" catalog >/dev/null 2>&1
+  [ -f "$CFG_DIR/catalog.tsv" ] && CAT_FILE="$CFG_DIR/catalog.tsv"
+  has_saved=0
+  [ -f "$CFG_FILE" ] && has_saved=1
+  run_reconfigure "$MODDIR" "$CFG_FILE" "$CAT_FILE" "$has_saved"
+else
+  run_sync "$MODDIR" "$CFG_FILE" "$CAT_FILE"
+fi
+
+apply_live_all "$MODDIR" "$CFG_FILE"
+
+for sc in "$MODDIR"/system/bin/* "$MODDIR"/system/xbin/* "$MODDIR"/vendor/bin/*; do
+  [ -f "$sc" ] && chmod 755 "$sc" 2>/dev/null
+done
+[ -f "$MODDIR/system/bin/surfaceflinger" ] && chown root:shell "$MODDIR/system/bin/surfaceflinger" 2>/dev/null
 
 echo "=========================================="
-echo " Done! Use KernelSU WebUI to fetch/toggle mods."
+echo "  Done! Reboot if you changed system/overlay mods."
 echo "=========================================="
 exit 0

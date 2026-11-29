@@ -95,8 +95,8 @@ EOF
 
   dest_dir="$MODDIR/features/$fdir"
   if [ -f "$dest_dir/.pkg_installed" ]; then
-    cur_ver=$(cat "$dest_dir/.pkg_installed" 2>/dev/null | head -n1)
-    if [ "$cur_ver" = "$fver" ]; then
+    cur_sig=$(cat "$dest_dir/.pkg_installed" 2>/dev/null | head -n1)
+    if [ "$cur_sig" = "${fver}|${fsha}" ]; then
       echo "ALREADY_UP_TO_DATE: $fid ($fver)"
       return 0
     fi
@@ -127,7 +127,7 @@ EOF
 
   rm -rf "$dest_dir"
   mv "$dest_dir.new" "$dest_dir"
-  echo "$fver" > "$dest_dir/.pkg_installed"
+  echo "${fver}|${fsha}" > "$dest_dir/.pkg_installed"
   find "$dest_dir" -type d -exec chmod 755 {} + 2>/dev/null
   find "$dest_dir" -type f -exec chmod 644 {} + 2>/dev/null
   for sc in "$dest_dir"/*.sh "$dest_dir"/overlay_system/bin/*; do
