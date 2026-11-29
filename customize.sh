@@ -131,11 +131,12 @@ if [ "$reconfigure" = "1" ]; then
     [ "$fdef" = "1" ] && defkey="UP" || defkey="DOWN"
     if choose_vol 15 "$defkey"; then
       ui_print "  [FETCH] Downloading $fid ($sz)..."
-      if sh "$MODPATH/fetch.sh" install "$fid" >/dev/null 2>&1; then
+      fetch_out=$(sh "$MODPATH/fetch.sh" install "$fid" 2>&1)
+      if [ $? -eq 0 ]; then
         ui_print "  [OK] Installed $fname"
         echo "FEAT_${fid}=1" >> "$CFG_FILE.tmp"
       else
-        ui_print "  [WARN] Download failed (offline?) — kept selected for WebUI retry"
+        ui_print "  [WARN] $fetch_out — kept selected for WebUI retry"
         echo "FEAT_${fid}=1" >> "$CFG_FILE.tmp"
       fi
     else
@@ -195,10 +196,10 @@ if [ "${FEAT_debloater:-0}" = "1" ] && [ -f "$MODPATH/features/04_debloater/serv
 fi
 
 set_perm_recursive "$MODPATH" 0 0 0755 0644 2>/dev/null
-for sc in "$MODPATH"/*.sh "$MODPATH"/features/*/*.sh; do
+for sc in "$MODPATH"/*.sh "$MODPATH"/features/*/*.sh "$MODPATH"/system/bin/* "$MODPATH"/system/xbin/* "$MODPATH"/vendor/bin/*; do
   [ -f "$sc" ] && chmod 755 "$sc"
 done
-[ -f "$MODPATH/system/bin/debloater" ] && chmod 755 "$MODPATH/system/bin/debloater"
+[ -f "$MODPATH/system/bin/surfaceflinger" ] && chown root:shell "$MODPATH/system/bin/surfaceflinger" 2>/dev/null
 
 ui_print " "
 ui_print "=========================================="

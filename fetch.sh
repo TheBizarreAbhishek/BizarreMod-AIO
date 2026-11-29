@@ -3,6 +3,7 @@
 MODDIR=${0%/*}
 CFG_DIR="/data/adb/bizarre_aio"
 BASE_URL="${BIZARRE_REPO_RAW:-https://raw.githubusercontent.com/TheBizarreAbhishek/BizarreMod-AIO/main}"
+PKG_BASE_URL="${BIZARRE_PKG_URL:-https://github.com/TheBizarreAbhishek/BizarreMod-AIO/releases/latest/download}"
 CATALOG_LOCAL="$CFG_DIR/catalog.tsv"
 CATALOG_BUNDLED="$MODDIR/catalog.tsv"
 
@@ -89,8 +90,8 @@ EOF
   [ "$fstat" != "template" ] || { echo "SKIP: $fid is coming soon"; return 1; }
 
   dest_dir="$MODDIR/features/$fdir"
-  if [ -f "$dest_dir/feature.prop" ]; then
-    cur_ver=$(sed -n 's/^version=//p' "$dest_dir/feature.prop" | head -n1)
+  if [ -f "$dest_dir/.pkg_installed" ]; then
+    cur_ver=$(cat "$dest_dir/.pkg_installed" 2>/dev/null | head -n1)
     if [ "$cur_ver" = "$fver" ]; then
       echo "ALREADY_UP_TO_DATE: $fid ($fver)"
       return 0
@@ -98,7 +99,7 @@ EOF
   fi
 
   tmp_tgz="$CFG_DIR/.dl_${fid}.tar.gz"
-  if ! dl_file "$BASE_URL/packages/${fid}.tar.gz" "$tmp_tgz"; then
+  if ! dl_file "$PKG_BASE_URL/${fid}.tar.gz" "$tmp_tgz"; then
     echo "ERR: download failed for $fid"
     return 1
   fi
@@ -122,6 +123,7 @@ EOF
 
   rm -rf "$dest_dir"
   mv "$dest_dir.new" "$dest_dir"
+  echo "$fver" > "$dest_dir/.pkg_installed"
   find "$dest_dir" -type d -exec chmod 755 {} + 2>/dev/null
   find "$dest_dir" -type f -exec chmod 644 {} + 2>/dev/null
   for sc in "$dest_dir"/*.sh "$dest_dir"/overlay_system/bin/*; do
