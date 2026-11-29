@@ -123,7 +123,9 @@ if [ "$reconfigure" = "1" ]; then
 
     sz=$(fmt_size "$fkb")
     ui_print " "
-    ui_print "* $fname (v$fver • $sz)"
+    ui_print "=========================================="
+    ui_print "  $fname (v$fver • $sz)"
+    ui_print "=========================================="
     ui_print "  $fdesc"
     [ "$fdef" = "1" ] && dtxt="YES" || dtxt="NO"
     ui_print "  -> [Vol+] Install & Fetch   [Vol-] Skip  (15s default: $dtxt)"

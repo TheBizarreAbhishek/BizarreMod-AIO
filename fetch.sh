@@ -21,11 +21,11 @@ BB=$(find_bb)
 dl_file() {
   local url="$1" dst="$2"
   rm -f "$dst.part"
-  if [ -n "$BB" ]; then
-    "$BB" wget -T 20 -qO "$dst.part" "$url" 2>/dev/null && [ -s "$dst.part" ] && { mv -f "$dst.part" "$dst"; return 0; }
-  fi
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --connect-timeout 15 -o "$dst.part" "$url" 2>/dev/null && [ -s "$dst.part" ] && { mv -f "$dst.part" "$dst"; return 0; }
+    curl -fsSL --connect-timeout 20 -o "$dst.part" "$url" 2>/dev/null && [ -s "$dst.part" ] && { mv -f "$dst.part" "$dst"; return 0; }
+  fi
+  if [ -n "$BB" ]; then
+    "$BB" wget -T 60 -qO "$dst.part" "$url" 2>/dev/null && [ -s "$dst.part" ] && { mv -f "$dst.part" "$dst"; return 0; }
   fi
   rm -f "$dst.part"
   return 1
@@ -51,7 +51,11 @@ extract_tgz() {
 }
 
 fetch_catalog() {
-  if dl_file "$BASE_URL/catalog.tsv" "$CATALOG_LOCAL"; then
+  if dl_file "$PKG_BASE_URL/catalog.tsv" "$CATALOG_LOCAL"; then
+    echo "CATALOG_LIVE_OK"
+    return 0
+  fi
+  if dl_file "$BASE_URL/catalog.tsv?t=$(date +%s)" "$CATALOG_LOCAL"; then
     echo "CATALOG_LIVE_OK"
     return 0
   fi
