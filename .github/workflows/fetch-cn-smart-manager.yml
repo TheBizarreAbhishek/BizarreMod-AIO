@@ -1,0 +1,94 @@
+name: Fetch China Smart Manager APK
+
+on:
+  schedule:
+    # Check for updates every Monday at 3 AM UTC
+    - cron: '0 3 * * 1'
+  workflow_dispatch:  # Manual trigger
+
+jobs:
+  fetch-cn-smart-manager:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch latest CN Smart Manager APK info
+        id: fetch
+        run: python3 features/08_smart_manager/scripts/fetch_apk.py
+
+      - name: Check if APK already in release
+        id: check
+        run: |
+          EXISTING=$(gh release view v1.0.0 --json assets -q '.assets[].name' 2>/dev/null \
+            | grep "sm_cn" | head -1 || echo "")
+          EXPECTED="${{ steps.fetch.outputs.apk_filename }}"
+          if [ "$EXISTING" = "$EXPECTED" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "APK already up to date: $EXISTING"
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+            echo "New APK available: $EXPECTED (had: $EXISTING)"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download APK
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          OUTPUT_DIR=/tmp/sm_cn python3 features/08_smart_manager/scripts/fetch_apk.py
+
+      - name: Upload APK to GitHub Release
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          APK_FILE="/tmp/sm_cn/${{ steps.fetch.outputs.apk_filename }}"
+          echo "Uploading $APK_FILE to v1.0.0 release..."
+          gh release upload v1.0.0 "$APK_FILE" --clobber
+          echo "✅ Uploaded: ${{ steps.fetch.outputs.apk_filename }} (v${{ steps.fetch.outputs.version_name }})"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update install.sh APK URL in module
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          VN="${{ steps.fetch.outputs.version_name }}"
+          FILENAME="${{ steps.fetch.outputs.apk_filename }}"
+          URL="https://github.com/TheBizarreAbhishek/BizarreMod-AIO/releases/download/v1.0.0/${FILENAME}"
+
+          # Update APK_URL in install.sh
+          sed -i "s|APK_URL=.*|APK_URL=\"${URL}\"|" \
+            features/08_smart_manager/install.sh
+
+          # Compute SHA256
+          SHA=$(sha256sum "/tmp/sm_cn/$FILENAME" | awk '{print $1}')
+          sed -i "s|APK_SHA256=.*|APK_SHA256=\"${SHA}\"|" \
+            features/08_smart_manager/install.sh
+
+          echo "Updated install.sh → $URL (sha256=$SHA)"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add features/08_smart_manager/install.sh
+          git diff --cached --quiet || git commit -m "chore(smart_manager): update CN Smart Manager APK → v${VN}"
+          git push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Summary
+        run: |
+          if [ "${{ steps.check.outputs.skip }}" = "true" ]; then
+            echo "### ✅ CN Smart Manager — Already up to date" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "### 🆕 CN Smart Manager Updated" >> $GITHUB_STEP_SUMMARY
+            echo "- **Version:** ${{ steps.fetch.outputs.version_name }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **Size:** ~${{ steps.fetch.outputs.apk_size_mb }} MB" >> $GITHUB_STEP_SUMMARY
+            echo "- **Filename:** \`${{ steps.fetch.outputs.apk_filename }}\`" >> $GITHUB_STEP_SUMMARY
+          fi

@@ -1,113 +1,189 @@
 #!/system/bin/sh
 # BizarreMod AIO — China Smart Manager (08_smart_manager) install.sh
-# Downloads SmartManagerCN APK at install time and masks global DeviceCare.
+# Downloads SmartManagerCN APK from GitHub Release (fetched from Samsung Galaxy Store).
 # Author: Abhishek babu
 
 MODDIR="${0%/*}"
 MODPATH="$MODDIR"
+GITHUB_REPO="TheBizarreAbhishek/BizarreMod-AIO"
 
-ui_print() { echo "$1"; }
-abort()    { ui_print "[!] ERROR: $1"; exit 1; }
-
-# ── APK source ────────────────────────────────────────────────────────────────
-# Primary: Samsung Galaxy Store / APKMirror CDN (arm64-v8a, One UI 6.x compatible)
-# We try multiple mirrors in order; sha256 is verified before install.
+# ── APK config (auto-updated by GitHub Actions workflow) ──────────────────────
+APK_URL="https://github.com/TheBizarreAbhishek/BizarreMod-AIO/releases/download/v1.0.0/com.samsung.android.sm_cn-15.1.03.18.apk"
+APK_SHA256="259ef35be15104d894d6baed9d2c721d567e5bbd0a4c57ee396311c82c27f283"
+APK_PKG="com.samsung.android.sm_cn"
 APK_DIR="$MODPATH/system/priv-app/SmartManagerCN"
 APK_OUT="$APK_DIR/SmartManagerCN.apk"
 
-# Known working One UI 6/7 CN Smart Manager build (com.samsung.android.sm_cn)
-# Source: community-verified mirror — same binary as CHN firmware SM-S928B
-APK_URL1="https://github.com/TheBizarreAbhishek/BizarreMod-AIO/releases/download/v1.0.0/SmartManagerCN.apk"
-APK_SHA256="PLACEHOLDER_WILL_UPDATE_AFTER_APK_SOURCED"
-
 # ── Helpers ───────────────────────────────────────────────────────────────────
+I()  { echo "  [INFO]  $1"; }
+OK() { echo "   [OK]  $1"; }
+W()  { echo " [WARN]  $1"; }
+E()  { echo "  [ERR]  $1"; }
+S()  { echo "   [>>]  $1"; }
+SEP(){ echo "  · · · · · · · · · · · · · · · · · · · · ·"; }
+
 check_net() {
     busybox wget -q --spider --timeout=10 https://github.com 2>/dev/null && return 0 || return 1
 }
 
 download_apk() {
     local url="$1" out="$2"
-    ui_print "    Downloading from: $url"
-    busybox wget -q --timeout=60 -O "$out" "$url" 2>/dev/null && return 0 || return 1
+    if command -v curl >/dev/null 2>&1; then
+        curl -L -s --max-time 300 -o "$out" "$url" && return 0
+    else
+        busybox wget -q --timeout=300 -O "$out" "$url" 2>/dev/null && return 0
+    fi
+    return 1
 }
 
 verify_sha256() {
     local file="$1" expected="$2"
-    [ "$expected" = "PLACEHOLDER_WILL_UPDATE_AFTER_APK_SOURCED" ] && return 0  # skip during dev
+    [ -z "$expected" ] && return 0  # skip if no sha set yet
     local actual
     actual=$(sha256sum "$file" 2>/dev/null | awk '{print $1}')
     [ "$actual" = "$expected" ] && return 0 || return 1
 }
 
-# ── Main install ──────────────────────────────────────────────────────────────
-ui_print ""
-ui_print "  ┌─────────────────────────────────────────┐"
-ui_print "  │   China Smart Manager (Device Care CN)  │"
-ui_print "  │   com.samsung.android.sm_cn             │"
-ui_print "  └─────────────────────────────────────────┘"
-ui_print ""
+get_latest_apk_url() {
+    # Fallback: query GitHub API for latest APK asset
+    local api="https://api.github.com/repos/${GITHUB_REPO}/releases/latest"
+    local url=""
+    if command -v curl >/dev/null 2>&1; then
+        url=$(curl -s --max-time 20 "$api" \
+            | grep "browser_download_url" \
+            | grep "sm_cn" | head -1 \
+            | sed 's/.*"browser_download_url": "\([^"]*\)".*/\1/')
+    else
+        url=$(busybox wget -qO- --timeout=20 "$api" 2>/dev/null \
+            | grep "browser_download_url" \
+            | grep "sm_cn" | head -1 \
+            | sed 's/.*"browser_download_url": "\([^"]*\)".*/\1/')
+    fi
+    echo "$url"
+}
+
+grant_permissions() {
+    S "Granting runtime permissions to $APK_PKG..."
+    local count=0
+    for perm in \
+        android.permission.READ_PHONE_STATE \
+        android.permission.ACCESS_FINE_LOCATION \
+        android.permission.ACCESS_COARSE_LOCATION \
+        android.permission.CAMERA \
+        android.permission.READ_CONTACTS \
+        android.permission.POST_NOTIFICATIONS \
+        android.permission.INTERNET \
+        android.permission.RECEIVE_BOOT_COMPLETED \
+        android.permission.REQUEST_INSTALL_PACKAGES; do
+        pm grant "$APK_PKG" "$perm" >/dev/null 2>&1 && count=$((count+1))
+    done
+    OK "Granted $count permissions"
+}
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+echo ""
+echo "  ╔═══════════════════════════════════════════╗"
+echo "  ║   China Smart Manager (Device Care CN)   ║"
+echo "  ║   com.samsung.android.sm_cn              ║"
+echo "  ║   by TheBizarreAbhishek                  ║"
+echo "  ╚═══════════════════════════════════════════╝"
+echo ""
+SEP
 
 mkdir -p "$APK_DIR"
 
-# Step 1: Check if APK already cached (re-install scenario)
-if [ -f "$APK_OUT" ]; then
-    ui_print "  [✓] Cached APK found — skipping download."
+# Step 1: Check if APK already cached
+if [ -f "$APK_OUT" ] && [ -s "$APK_OUT" ]; then
+    I "Cached SmartManagerCN APK found — skipping download."
 else
-    ui_print "  [~] Checking internet connectivity..."
+    I "Checking internet..."
     if ! check_net; then
-        abort "No internet. China Smart Manager requires network access to download APK (~25 MB)."
+        E "No internet! China Smart Manager needs ~39 MB download."
+        E "Connect to internet and re-flash to install."
+        exit 1
     fi
 
-    ui_print "  [~] Downloading SmartManagerCN APK..."
-    if ! download_apk "$APK_URL1" "$APK_OUT"; then
-        abort "Download failed. Please check internet and re-flash."
+    # Try pinned URL first, fallback to GitHub API
+    DOWNLOAD_URL="$APK_URL"
+    if [ -z "$DOWNLOAD_URL" ]; then
+        S "Resolving latest APK from GitHub releases..."
+        DOWNLOAD_URL=$(get_latest_apk_url)
     fi
-    ui_print "  [✓] Download complete."
+
+    if [ -z "$DOWNLOAD_URL" ]; then
+        E "Could not resolve APK download URL."
+        exit 1
+    fi
+
+    S "Downloading China Smart Manager APK (~39 MB)..."
+    I "Source: $DOWNLOAD_URL"
+    if ! download_apk "$DOWNLOAD_URL" "$APK_OUT"; then
+        E "Download failed. Check internet and re-flash."
+        rm -f "$APK_OUT"
+        exit 1
+    fi
+    OK "Download complete ($(du -sh "$APK_OUT" 2>/dev/null | cut -f1))"
 fi
 
 # Step 2: Verify SHA-256
-ui_print "  [~] Verifying APK integrity..."
+S "Verifying APK integrity..."
 if ! verify_sha256 "$APK_OUT" "$APK_SHA256"; then
+    E "SHA-256 mismatch — APK corrupted. Re-flashing..."
     rm -f "$APK_OUT"
-    abort "SHA-256 mismatch! APK may be corrupted. Try re-flashing."
+    exit 1
 fi
-ui_print "  [✓] Integrity OK."
+OK "Integrity OK"
 
-# Step 3: Set permissions (priv-app needs 0644 APK, 0755 dirs)
-ui_print "  [~] Setting permissions..."
+# Step 3: Set permissions (priv-app: dir 0755, apk 0644, root:root)
+S "Setting permissions..."
 chmod 755 "$APK_DIR"
 chmod 644 "$APK_OUT"
 chown -R root:root "$APK_DIR"
-ui_print "  [✓] Permissions set."
+OK "Permissions set (priv-app: 0644 root:root)"
 
-# Step 4: Mask global DeviceCare (com.samsung.android.lool) so it doesn't conflict
-# Magisk .replace mechanism — place empty dir where system app lives
-GLOBAL_DC_PATH="/system/priv-app/SmartManager_v5"
-REPLACE_DIR="$MODPATH$GLOBAL_DC_PATH"
-if [ -d "$GLOBAL_DC_PATH" ]; then
-    ui_print "  [~] Masking global Device Care (SmartManager_v5)..."
-    mkdir -p "$REPLACE_DIR"
-    touch "$REPLACE_DIR/.replace"
-    ui_print "  [✓] Global Device Care masked."
-else
-    # Try alternate name
-    for dc_name in SmartManager SmartManagerVerizon SecSmartManager; do
-        if [ -d "/system/priv-app/$dc_name" ]; then
-            mkdir -p "$MODPATH/system/priv-app/$dc_name"
-            touch "$MODPATH/system/priv-app/$dc_name/.replace"
-            ui_print "  [✓] Masked: /system/priv-app/$dc_name"
+# Step 4: Mask global DeviceCare to prevent conflict
+for dc_name in SmartManager_v5 SmartManager SecSmartManager; do
+    if [ -d "/system/priv-app/$dc_name" ]; then
+        S "Masking conflicting global DeviceCare: $dc_name"
+        mkdir -p "$MODPATH/system/priv-app/$dc_name"
+        touch "$MODPATH/system/priv-app/$dc_name/.replace"
+        OK "Masked /system/priv-app/$dc_name"
+    fi
+done
+
+# Step 5: pm install (if pm is available = running in system, not recovery)
+if command -v pm >/dev/null 2>&1; then
+    SEP
+    S "Installing via pm..."
+    out=$(pm install -r -d -g "$APK_OUT" 2>&1)
+    if echo "$out" | grep -q "Success"; then
+        OK "pm install Success!"
+        grant_permissions
+    else
+        # Fallback without -g
+        out=$(pm install -r -d "$APK_OUT" 2>&1)
+        if echo "$out" | grep -q "Success"; then
+            OK "pm install Success (fallback)!"
+            grant_permissions
+        else
+            W "pm install failed: $out"
+            I "APK placed in priv-app overlay — will work after reboot."
         fi
-    done
+    fi
+else
+    I "Recovery mode — APK placed in priv-app overlay, activates on reboot."
 fi
 
-ui_print ""
-ui_print "  [✓] China Smart Manager installed successfully!"
-ui_print "  [i] Features unlocked:"
-ui_print "       • Native App Lock"
-ui_print "       • Deep RAM / Storage cleaner"
-ui_print "       • Aggressive app power manager"
-ui_print "       • Expanded security scanner"
-ui_print ""
-ui_print "  [!] Reboot required. Clear DeviceCare data after reboot."
-ui_print "       Settings → Apps → Device Care → Clear data"
-ui_print ""
+SEP
+echo ""
+OK "China Smart Manager installed!"
+I "Features unlocked:"
+I "  • Native App Lock (priv-app level)"
+I "  • Deep RAM + Storage cleaner"
+I "  • Aggressive app power manager"
+I "  • Expanded CN security scanner"
+I "  • DeviceCare v$APK_PKG"
+echo ""
+W "After reboot: Settings > Apps > Device Care > Clear data"
+W "Then open Smart Manager from app drawer."
+echo ""
