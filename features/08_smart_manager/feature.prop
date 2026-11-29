@@ -1,0 +1,6 @@
+id=smart_manager
+version=1.0.0
+name=China Smart Manager (Device Care CN)
+description=Replaces global Samsung Device Care (com.samsung.android.lool) with the China variant (com.samsung.android.sm_cn). Features: Native App Lock, deeper RAM/storage cleaner, aggressive app power manager, expanded security scanner. APK fetched live from Samsung servers at install time.
+default=0
+status=ready

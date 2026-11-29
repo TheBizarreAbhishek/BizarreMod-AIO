@@ -1,0 +1,2 @@
+# No vendor-side floating_feature flags required for Smart Manager CN.
+# All flags are in ff_system.patch (system partition).
