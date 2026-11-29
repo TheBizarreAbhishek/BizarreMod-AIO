@@ -1,0 +1,2 @@
+# BizarreMod AIO — 07_fullscreen_aod / ff_vendor.patch
+# (No vendor-side AOD flags required for M35 One UI 9 — all AOD flags live in /system/etc/floating_feature.xml)

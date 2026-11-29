@@ -139,6 +139,10 @@ EOF
     if [ -d "$fdir/overlay_vendor" ]; then
       cp -af "$fdir/overlay_vendor/." "$MODDIR/vendor/"
     fi
+    # Run per-feature install.sh if present (for runtime APK patches etc.)
+    if [ -f "$fdir/install.sh" ]; then
+      sh "$fdir/install.sh" "$MODDIR" 2>>/data/adb/bizarre_aio/logs/compose.log || true
+    fi
   done
 
   if [ "$sys_dirty" = "1" ] && [ -f "$tmp_sys" ]; then

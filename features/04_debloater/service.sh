@@ -4,15 +4,10 @@ MODE="${1:-boot}"
 CONFIG_DIR="/sdcard/SamsungDebloater"
 WHITELIST="$CONFIG_DIR/whitelist.txt"
 BLACKLIST="$CONFIG_DIR/blacklist.txt"
-SUITE_CFG="/data/adb/bizarre_aio/config.env"
 
 sync_debloat() {
   mkdir -p "$CONFIG_DIR" 2>/dev/null
   [ -f "$P/packages.txt" ] && cp "$P/packages.txt" "$CONFIG_DIR/packages_backup.txt"
-  [ -f "$P/extra_packages.txt" ] && cp "$P/extra_packages.txt" "$CONFIG_DIR/extra_packages_backup.txt"
-
-  [ -f "$SUITE_CFG" ] && . "$SUITE_CFG"
-  [ "${FEAT_debloater_extra:-0}" = "1" ] && touch "$P/extra_enabled" || rm -f "$P/extra_enabled"
 
   is_whitelisted() {
     local target="$1"
@@ -41,7 +36,6 @@ sync_debloat() {
   }
 
   debloat_file "$P/packages.txt"
-  [ "${FEAT_debloater_extra:-0}" = "1" ] && debloat_file "$P/extra_packages.txt"
   debloat_file "$BLACKLIST"
 }
 

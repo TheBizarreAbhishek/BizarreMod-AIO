@@ -1,29 +1,33 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
 CFG_FILE="/data/adb/bizarre_aio/config.env"
+CAT_FILE="/data/adb/bizarre_aio/catalog.tsv"
 [ -f "$CFG_FILE" ] && . "$CFG_FILE"
+[ -f "$CAT_FILE" ] || CAT_FILE="$MODDIR/catalog.tsv"
 
 echo "=========================================="
 echo "          BIZARREMOD AIO - STATUS"
 echo "=========================================="
 
-for fdir in "$MODDIR/features"/*; do
-  [ -d "$fdir" ] && [ -f "$fdir/feature.prop" ] || continue
-  fid=$(sed -n 's/^id=//p' "$fdir/feature.prop" | head -n1)
-  fname=$(sed -n 's/^name=//p' "$fdir/feature.prop" | head -n1)
-  fstat=$(sed -n 's/^status=//p' "$fdir/feature.prop" | head -n1)
-  eval "en=\${FEAT_${fid}:-0}"
-  if [ "$fstat" = "template" ]; then
-    echo "  [TEMPLATE] $fname"
-  elif [ "$en" = "1" ]; then
-    echo "  [ENABLED ] $fname"
-  else
-    echo "  [DISABLED] $fname"
-  fi
-done
+if [ -f "$CAT_FILE" ]; then
+  while IFS='|' read -r fid fdir fver fkb fsha fstat fdef fname rest || [ -n "$fid" ]; do
+    case "$fid" in \#*|"") continue ;; esac
+    eval "en=\${FEAT_${fid}:-0}"
+    if [ "$fstat" = "template" ]; then
+      echo "  [SOON    ] $fname"
+    elif [ ! -d "$MODDIR/features/$fdir" ]; then
+      echo "  [CLOUD   ] $fname (not downloaded)"
+    elif [ "$en" = "1" ]; then
+      echo "  [ACTIVE  ] $fname (v$fver)"
+    else
+      echo "  [DISABLED] $fname"
+    fi
+  done < "$CAT_FILE"
+fi
 
 echo "------------------------------------------"
-echo "- Re-composing & applying enabled features..."
+echo "- Syncing catalog & enabled features..."
+sh "$MODDIR/fetch.sh" catalog >/dev/null 2>&1
 sh "$MODDIR/compose.sh" --live
 
 [ "${FEAT_camera:-0}" = "1" ] && [ -f "$MODDIR/features/01_camera/apply.sh" ] && sh "$MODDIR/features/01_camera/apply.sh" --live
@@ -31,6 +35,6 @@ sh "$MODDIR/compose.sh" --live
 [ "${FEAT_debloater:-0}" = "1" ] && [ -f "$MODDIR/features/04_debloater/service.sh" ] && sh "$MODDIR/features/04_debloater/service.sh" --now
 
 echo "=========================================="
-echo " Done! Use KernelSU WebUI to toggle modules."
+echo " Done! Use KernelSU WebUI to fetch/toggle mods."
 echo "=========================================="
 exit 0

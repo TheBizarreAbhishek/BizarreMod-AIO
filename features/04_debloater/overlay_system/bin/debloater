@@ -12,10 +12,6 @@ if [ -d "/data/adb/modules/bizarre_aio/features/04_debloater" ]; then
 else
     MODDIR="/data/adb/modules/samsung_debloater"
 fi
-if [ -f "/data/adb/bizarre_aio/config.env" ]; then
-    . /data/adb/bizarre_aio/config.env
-    [ "${FEAT_debloater_extra:-0}" = "1" ] && touch "$MODDIR/extra_enabled" 2>/dev/null || rm -f "$MODDIR/extra_enabled" 2>/dev/null
-fi
 
 # Ensure config directory exists
 mkdir -p "$CONFIG_DIR" 2>/dev/null
@@ -127,7 +123,7 @@ restore_all() {
     echo "================================================="
     echo "  Restoring ALL apps (Resetting to Stock)...     "
     echo "================================================="
-    for f in "$MODDIR/packages.txt" "$MODDIR/extra_packages.txt" "$CONFIG_DIR/packages_backup.txt" "$CONFIG_DIR/extra_packages_backup.txt"; do
+    for f in "$MODDIR/packages.txt" "$CONFIG_DIR/packages_backup.txt"; do
         if [ -f "$f" ]; then
             while IFS= read -r pkg || [ -n "$pkg" ]; do
                 case "$pkg" in
@@ -166,25 +162,6 @@ apply_debloat() {
                 fi
             fi
         done < "$MODDIR/packages.txt"
-    fi
-
-    # Process extra packages if enabled
-    if [ -f "$MODDIR/extra_enabled" ] && [ -f "$MODDIR/extra_packages.txt" ]; then
-        while IFS= read -r pkg || [ -n "$pkg" ]; do
-            case "$pkg" in
-                \#*|"") continue ;;
-            esac
-            if is_whitelisted "$pkg"; then
-                cmd package install-existing "$pkg" >/dev/null 2>&1
-                continue
-            fi
-            if pm list packages --user 0 | grep -q "^package:${pkg}$"; then
-                if pm uninstall --user 0 "$pkg" >/dev/null 2>&1; then
-                    echo "  [-] Extra Removed: $pkg"
-                    count=$((count + 1))
-                fi
-            fi
-        done < "$MODDIR/extra_packages.txt"
     fi
 
     # Process user blacklist
@@ -234,11 +211,6 @@ show_status() {
     echo "  * Total Default List: $total"
     echo "  * Currently Debloated: $removed"
     echo "  * Currently Active:   $active"
-    if [ -f "$MODDIR/extra_enabled" ]; then
-        echo "  * Extra Aggressive:   ENABLED"
-    else
-        echo "  * Extra Aggressive:   DISABLED"
-    fi
     echo "  * Whitelist File:     $WHITELIST"
     echo "  * Blacklist File:     $BLACKLIST"
     echo "================================================="

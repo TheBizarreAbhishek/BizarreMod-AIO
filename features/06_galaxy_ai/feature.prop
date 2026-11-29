@@ -1,5 +1,6 @@
 id=galaxy_ai
-name=Galaxy AI Suite
-description=Reserved plugin slot for Galaxy AI / Awesome Intelligence patches (coming soon).
-default=0
-status=template
+version=1.0.0
+name=Galaxy AI & Awesome Intelligence
+description=Full Galaxy AI port: Writing Assist, Note Assist, Photo Assist, Interpreter, Transcript Assist, Audio Eraser, Now Nudge, SmartCapture, MediaSearch, VideoScan, AiWallpaper, YourPhone (Link to Windows), Moments, LiveEffect, SmartSuggestions + all floating_feature flags and AI native libs.
+default=1
+status=ready

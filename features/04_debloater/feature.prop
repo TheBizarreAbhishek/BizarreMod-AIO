@@ -1,6 +1,6 @@
 id=debloater
+version=1.0.0
 name=Samsung & Google Safe Debloater
 description=Removes Samsung/Google telemetry & background trackers with whitelist support and 'debloater' CLI.
 default=1
 status=ready
-sub_prompt=Enable Extra Aggressive Debloat (Bixby, AOD, Edge Panels, Digital Wellbeing, Google Assistant)?

@@ -1,0 +1,6 @@
+id=fullscreen_aod
+version=1.0.0
+name=Full Screen AOD (Always On Display)
+description=Enables Full Screen AOD mode (AOD v7, fullscreen clock/widget layout, removes brightness animation for AMOLED efficiency, keeps AOD refresh rate at 0 for battery saving). Works on M35 AMOLED panel.
+default=1
+status=ready

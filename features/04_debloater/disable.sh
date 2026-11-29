@@ -14,7 +14,5 @@ restore_list() {
 }
 
 restore_list "$P/packages.txt"
-restore_list "$P/extra_packages.txt"
 restore_list "$CONFIG_DIR/packages_backup.txt"
-restore_list "$CONFIG_DIR/extra_packages_backup.txt"
 exit 0

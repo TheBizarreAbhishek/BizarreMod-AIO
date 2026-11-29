@@ -6,3 +6,14 @@ system/bin/
 system/lib64/
 system/etc/
 vendor/etc/
+
+# Built packages (uploaded as GitHub Release assets, not committed to git)
+packages/
+
+# Large APK overlay dirs (packed into packages/*.tar.gz)
+features/*/overlay_system/
+features/*/overlay_product/
+features/*/overlay_vendor/
+
+# Temp files
+catalog.tsv.tmp

@@ -1,5 +1,6 @@
 id=samsung_dex
-name=Samsung DeX
-description=Reserved plugin slot for Samsung DeX enablement patches (coming soon).
-default=0
-status=template
+version=1.0.0
+name=Samsung DeX & Desktop Windowing
+description=Enables Samsung DeX wireless connectivity menu (Settings->Connected devices->Samsung DeX), Desktop Windowing, Knox Desktop flags, Wireless/Dual DeX mode, and Taskbar. Patches SecSettings.apk DexModePreferenceController to unlock the hidden menu (default=off, experimental).
+default=1
+status=ready

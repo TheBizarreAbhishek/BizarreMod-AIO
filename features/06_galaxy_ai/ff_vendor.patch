@@ -1,0 +1,9 @@
+# BizarreMod AIO — 06_galaxy_ai / ff_vendor.patch
+# Vendor-side Galaxy AI flags (applied to /vendor/etc/floating_feature.xml)
+# Most Galaxy AI flags live in /system/etc/floating_feature.xml — these are the
+# vendor-side counterparts that some AI subsystems additionally check.
+SEC_FLOATING_FEATURE_COMMON_DISABLE_NATIVE_AI=FALSE
+SEC_FLOATING_FEATURE_GENAI_SUPPORT_OFFLINE_LANGUAGEMODEL=TRUE
+SEC_FLOATING_FEATURE_GENAI_CONFIG_FOUNDATION_MODEL=1B
+SEC_FLOATING_FEATURE_GENAI_CONFIG_LLM_VERSION=6.10
+SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION=20263
