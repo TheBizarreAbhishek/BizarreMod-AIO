@@ -1,0 +1,5 @@
+id=samsung_dex
+name=Samsung DeX
+description=Reserved plugin slot for Samsung DeX enablement patches (coming soon).
+default=0
+status=template

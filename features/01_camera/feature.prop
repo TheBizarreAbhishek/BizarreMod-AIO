@@ -1,0 +1,5 @@
+id=camera
+name=M35x Camera Pro (4K60 + VDIS + LOG)
+description=Unlocks 4K60 VDIS, FHD120 Pro Video, LOG Video + 3D LUT, universal 4K60 H.264/HEVC/VP9 codecs.
+default=1
+status=ready

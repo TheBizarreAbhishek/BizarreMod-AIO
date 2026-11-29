@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="dark light">
+<title>BizarreMod AIO</title>
+<style>
+  :root {
+    --bg: #0f1116; --card: #191d26; --card2: #222734; --text: #eef1f7;
+    --muted: #9aa4b8; --accent: #4f8cff; --ok: #34d399; --warn: #fbbf24;
+    --border: rgba(255,255,255,0.08);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px 16px 88px; font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.45;
+  }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .title { font-size: 21px; font-weight: 700; letter-spacing: -0.2px; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .pill {
+    font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(79,140,255,0.16); color: #8ab4ff; font-weight: 600;
+  }
+  .stats {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px;
+  }
+  .stat {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;
+  }
+  .stat-k { font-size: 11px; color: var(--muted); }
+  .stat-v { font-size: 13px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+  .sec { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 14px 2px 8px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 14px; margin-bottom: 10px;
+  }
+  .row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .fname { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fdesc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 700; }
+  .b-ready { background: rgba(52,211,153,0.15); color: var(--ok); }
+  .b-tmpl { background: rgba(251,191,36,0.15); color: var(--warn); }
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; margin-top: 2px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: var(--card2); border: 1px solid var(--border);
+    border-radius: 999px; transition: .2s; cursor: pointer;
+  }
+  .slider:before {
+    content: ""; position: absolute; width: 20px; height: 20px; left: 2px; top: 2px;
+    background: #cfd6e4; border-radius: 50%; transition: .2s;
+  }
+  input:checked + .slider { background: var(--accent); border-color: var(--accent); }
+  input:checked + .slider:before { transform: translateX(20px); background: #fff; }
+  input:disabled + .slider { opacity: 0.35; cursor: not-allowed; }
+  .subopt {
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .subopt-lbl { font-size: 12px; color: var(--text); }
+  .footer {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px;
+    background: rgba(15,17,22,0.92); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border); display: flex; gap: 10px;
+  }
+  button {
+    flex: 1; border: 0; border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-sec { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .log {
+    margin-top: 12px; background: #0a0c10; border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px; font-family: ui-monospace, monospace; font-size: 11px; color: #b7c3d9;
+    white-space: pre-wrap; display: none;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">BizarreMod AIO</div>
+      <div class="sub">Exynos 1380 (s5e8835) Modular Manager</div>
+    </div>
+    <span class="pill" id="modver">v1.0.0</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-k">Kernel</div><div class="stat-v" id="st-kernel">...</div></div>
+    <div class="stat"><div class="stat-k">Mali GPU Gov / Poll</div><div class="stat-v" id="st-gpu">...</div></div>
+    <div class="stat"><div class="stat-k">Native Blur Prop</div><div class="stat-v" id="st-blur">...</div></div>
+    <div class="stat"><div class="stat-k">SF Adaptive Timers</div><div class="stat-v" id="st-sf">...</div></div>
+  </div>
+
+  <div class="sec">Sub-Modules</div>
+  <div id="features-list"><div class="card">Loading modules...</div></div>
+  <div class="log" id="logbox"></div>
+
+  <div class="footer">
+    <button class="btn-primary" id="btn-apply">Save &amp; Apply</button>
+    <button class="btn-sec" id="btn-reboot">Reboot</button>
+  </div>
+
+<script>
+const MOD = "/data/adb/modules/bizarre_aio";
+const CFG = "/data/adb/bizarre_aio/config.env";
+let _cbId = 0;
+
+function sh(cmd) {
+  return new Promise(resolve => {
+    const cb = `_bs_cb_${Date.now()}_${_cbId++}`;
+    window[cb] = (errno, stdout, stderr) => {
+      delete window[cb];
+      resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+    };
+    try {
+      if (typeof ksu !== "undefined" && ksu.exec) {
+        ksu.exec(cmd, "{}", cb);
+      } else {
+        delete window[cb];
+        resolve({ errno: 1, stdout: "", stderr: "ksu bridge unavailable" });
+      }
+    } catch (e) {
+      delete window[cb];
+      resolve({ errno: 1, stdout: "", stderr: String(e) });
+    }
+  });
+}
+
+function toast(msg) {
+  if (typeof ksu !== "undefined" && ksu.toast) {
+    try { ksu.toast(msg); } catch {}
+  }
+}
+
+let state = { features: [], extraDebloat: false };
+
+async function loadState() {
+  const probe = `
+echo "===KVER==="; uname -r
+echo "===GPU==="; grep '\\[Current Governor\\]' /sys/devices/platform/10300000.mali/dvfs_governor 2>/dev/null | sed 's/\\[Current Governor\\] //'; cat /sys/devices/platform/10300000.mali/polling_speed 2>/dev/null
+echo "===PROPS==="; getprop ro.surface_flinger.supports_background_blur; getprop ro.surface_flinger.set_idle_timer_ms; getprop ro.surface_flinger.set_touch_timer_ms
+echo "===CFG==="; cat ${CFG} 2>/dev/null
+echo "===FEATS==="
+for f in ${MOD}/features/*/feature.prop; do
+  [ -f "$f" ] || continue
+  echo "---ITEM---"
+  cat "$f"
+done
+`;
+  const r = await sh(probe);
+  const txt = r.stdout;
+  const sec = name => {
+    const re = new RegExp(`===${name}===\\n([\\s\\S]*?)(?=\\n===|$)`);
+    const m = txt.match(re);
+    return m ? m[1].trim() : "";
+  };
+
+  document.getElementById("st-kernel").textContent = sec("KVER") || "unknown";
+  const gpuLines = sec("GPU").split(/\n+/).filter(Boolean);
+  document.getElementById("st-gpu").textContent = gpuLines.length ? `${gpuLines[0]} (${gpuLines[1] || "?"}ms)` : "N/A";
+  const pLines = sec("PROPS").split(/\n+/);
+  document.getElementById("st-blur").textContent = pLines[0] === "true" ? "true (active)" : (pLines[0] || "unset");
+  document.getElementById("st-sf").textContent = `${pLines[1] || "?"}ms / ${pLines[2] || "?"}ms`;
+
+  const cfgMap = {};
+  sec("CFG").split(/\n+/).forEach(l => {
+    const m = l.match(/^(FEAT_[A-Za-z0-9_]+)=(.+)$/);
+    if (m) cfgMap[m[1]] = m[2].trim();
+  });
+  state.extraDebloat = cfgMap.FEAT_debloater_extra === "1";
+
+  const items = sec("FEATS").split("---ITEM---").map(s => s.trim()).filter(Boolean);
+  state.features = items.map(block => {
+    const obj = {};
+    block.split(/\n+/).forEach(l => {
+      const i = l.indexOf("=");
+      if (i > 0) obj[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+    });
+    const key = `FEAT_${obj.id}`;
+    const isTmpl = obj.status === "template";
+    obj.enabled = !isTmpl && (key in cfgMap ? cfgMap[key] === "1" : obj.default === "1");
+    return obj;
+  });
+
+  render();
+}
+
+function render() {
+  const host = document.getElementById("features-list");
+  host.innerHTML = "";
+  state.features.forEach((f, idx) => {
+    const isTmpl = f.status === "template";
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <div class="row">
+        <div>
+          <div class="fname">
+            <span>${f.name || f.id}</span>
+            <span class="badge ${isTmpl ? "b-tmpl" : "b-ready"}">${isTmpl ? "Coming Soon" : "Ready"}</span>
+          </div>
+          <div class="fdesc">${f.description || ""}</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" data-idx="${idx}" ${f.enabled ? "checked" : ""} ${isTmpl ? "disabled" : ""}>
+          <span class="slider"></span>
+        </label>
+      </div>
+    `;
+    const cb = card.querySelector("input");
+    cb.addEventListener("change", () => { f.enabled = cb.checked; render(); });
+
+    if (f.id === "debloater" && f.enabled) {
+      const sub = document.createElement("div");
+      sub.className = "subopt";
+      sub.innerHTML = `
+        <div class="subopt-lbl">Extra Aggressive Debloat (Bixby, AOD, Edge, Assistant)</div>
+        <label class="switch">
+          <input type="checkbox" id="cb-extra" ${state.extraDebloat ? "checked" : ""}>
+          <span class="slider"></span>
+        </label>
+      `;
+      sub.querySelector("#cb-extra").addEventListener("change", e => { state.extraDebloat = e.target.checked; });
+      card.appendChild(sub);
+    }
+    host.appendChild(card);
+  });
+}
+
+document.getElementById("btn-apply").addEventListener("click", async () => {
+  const log = document.getElementById("logbox");
+  log.style.display = "block";
+  log.textContent = "Applying configuration...\n";
+
+  const lines = state.features.map(f => `FEAT_${f.id}=${f.enabled ? 1 : 0}`);
+  lines.push(`FEAT_debloater_extra=${state.extraDebloat ? 1 : 0}`);
+  const cfgBody = lines.join("\\n");
+
+  const enMap = {};
+  state.features.forEach(f => { enMap[f.id] = f.enabled; });
+
+  let cmds = [
+    `mkdir -p /data/adb/bizarre_aio`,
+    `printf '${cfgBody}\\n' > ${CFG}`,
+    `sh ${MOD}/compose.sh --live`
+  ];
+  let post = [];
+  if (enMap.camera) post.push(`sh ${MOD}/features/01_camera/apply.sh --live`);
+  else post.push(`sh ${MOD}/features/01_camera/disable.sh`);
+
+  if (enMap.smooth_ui) post.push(`sh ${MOD}/features/03_smooth_ui/service.sh --now`);
+  else post.push(`sh ${MOD}/features/03_smooth_ui/disable.sh`);
+
+  if (enMap.debloater) post.push(`sh ${MOD}/features/04_debloater/service.sh --now`);
+  else post.push(`sh ${MOD}/features/04_debloater/disable.sh`);
+
+  const res = await sh(`${cmds.join(" && ")} && { ${post.join("; ")}; }`);
+  log.textContent += (res.stdout || "") + (res.stderr ? "\nERR: " + res.stderr : "\nDone! Reboot recommended for XML/NoMount changes.");
+  toast(res.errno === 0 ? "Applied! Reboot if XML/props changed." : "Check log for errors");
+  loadState();
+});
+
+document.getElementById("btn-reboot").addEventListener("click", async () => {
+  toast("Rebooting...");
+  await sh("svc power reboot || reboot");
+});
+
+loadState();
+</script>
+</body>
+</html>

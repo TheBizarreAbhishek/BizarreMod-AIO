@@ -1,0 +1,2 @@
+# Drop SEC_FLOATING_FEATURE_COMMON_CONFIG_AI_VERSION / AWESOME_INTELLIGENCE keys here
+# when enabling Galaxy AI, and change status=ready in feature.prop.

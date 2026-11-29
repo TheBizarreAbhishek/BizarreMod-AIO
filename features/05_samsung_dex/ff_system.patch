@@ -1,0 +1,3 @@
+# Drop SEC_FLOATING_FEATURE_* keys here when enabling Samsung DeX,
+# and change status=ready in feature.prop.
+# SEC_FLOATING_FEATURE_COMMON_SUPPORT_KNOX_DESKTOP=TRUE

@@ -1,0 +1,8 @@
+.DS_Store
+._*
+*.log
+*.zip
+system/bin/
+system/lib64/
+system/etc/
+vendor/etc/

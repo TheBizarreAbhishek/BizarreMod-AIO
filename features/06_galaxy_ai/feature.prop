@@ -1,0 +1,5 @@
+id=galaxy_ai
+name=Galaxy AI Suite
+description=Reserved plugin slot for Galaxy AI / Awesome Intelligence patches (coming soon).
+default=0
+status=template

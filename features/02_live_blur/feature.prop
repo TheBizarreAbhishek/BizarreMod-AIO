@@ -1,0 +1,5 @@
+id=blur
+name=Native Live Blur & HighEnd UI
+description=Enables native SurfaceFlinger live blur, HighEnd One UI animations, and realtime launcher blur flags without Xposed.
+default=1
+status=ready
