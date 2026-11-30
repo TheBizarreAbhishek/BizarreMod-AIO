@@ -9,8 +9,9 @@ apply_tuning() {
   done
 
   [ -w "$MALI/polling_speed" ] && echo 12 > "$MALI/polling_speed" 2>/dev/null
+  [ -w "$MALI/dvfs_period" ] && echo 20 > "$MALI/dvfs_period" 2>/dev/null
   [ -w "$MALI/highspeed_clock" ] && echo 754000 > "$MALI/highspeed_clock" 2>/dev/null
-  [ -w "$MALI/highspeed_load" ] && echo 70 > "$MALI/highspeed_load" 2>/dev/null
+  [ -w "$MALI/highspeed_load" ] && echo 50 > "$MALI/highspeed_load" 2>/dev/null
   [ -w "$MALI/dvfs_governor" ] && echo 4 > "$MALI/dvfs_governor" 2>/dev/null
 
   # Give SystemUI + SurfaceFlinger (cpu:/foreground) a gentle uclamp floor

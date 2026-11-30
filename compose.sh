@@ -8,7 +8,7 @@ CFG_FILE="$CFG_DIR/config.env"
 FEATURES_DIR="$MODDIR/features"
 MODE="${1:---boot}"
 
-mkdir -p "$CFG_DIR" "$MODDIR/system/etc" "$MODDIR/vendor/etc" 2>/dev/null
+mkdir -p "$CFG_DIR" "$CFG_DIR/logs" "$MODDIR/system/etc" "$MODDIR/vendor/etc" 2>/dev/null
 
 # Load config defaults, then saved user selection
 load_config() {
@@ -175,6 +175,10 @@ EOF
       chmod 644 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
       chcon u:object_r:system_file:s0 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
       mount --bind /dev/bizarre_ff/sys_ff.xml /system/etc/floating_feature.xml 2>/dev/null
+    elif [ -f /dev/bizarrecam/ff.xml ]; then
+      cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarrecam/ff.xml 2>/dev/null
+      chmod 644 /dev/bizarrecam/ff.xml 2>/dev/null
+      chcon u:object_r:system_file:s0 /dev/bizarrecam/ff.xml 2>/dev/null
     elif grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null || [ -f /dev/bizarre_ff/sys_ff.xml ]; then
       cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarre_ff/sys_ff.xml 2>/dev/null
       chmod 644 /dev/bizarre_ff/sys_ff.xml 2>/dev/null

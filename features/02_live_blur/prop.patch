@@ -1,1 +1,2 @@
 ro.surface_flinger.supports_background_blur=true
+persist.device_config.surface_flinger_native_boot.window_blur_kawase2_preallocate_buffers=true

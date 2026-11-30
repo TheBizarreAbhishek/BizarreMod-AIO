@@ -1,5 +1,5 @@
 id=blur
-version=2.0.2
+version=2.0.3
 name=Native Live Blur & HighEnd UI (Standalone)
 description=Standalone blur module — includes patched SurfaceFlinger binary + libgui.so + libgui_vendor.so with KawaseDualFilterV2 blur engine. Works on stock ROM without custom kernel. Enables HighEnd One UI tier, launcher/notification blur, realtime background blur.
 default=1

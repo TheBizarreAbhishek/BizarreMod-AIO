@@ -1,5 +1,5 @@
 id=smooth_ui
-version=1.0.0
+version=1.0.1
 name=Smooth 120Hz UI & GPU Booster
 description=Sets Mali GPU Booster (12ms polling), raises SF adaptive 120Hz idle/touch timers, boosts foreground uclamp, and 1ms schedutil ramp.
 default=1

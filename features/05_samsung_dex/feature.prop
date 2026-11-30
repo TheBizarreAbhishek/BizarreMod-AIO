@@ -1,6 +1,0 @@
-id=samsung_dex
-version=1.0.1
-name=Samsung DeX & Desktop Windowing
-description=Enables Samsung DeX wireless connectivity menu (Settings->Connected devices->Samsung DeX), Desktop Windowing, Knox Desktop flags, and Wireless/Dual DeX mode (default=off, experimental).
-default=0
-status=ready
