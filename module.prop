@@ -1,7 +1,7 @@
 id=bizarre_aio
 name=BizarreMod AIO
-version=v1.0.4
-versionCode=104
+version=v1.0.5
+versionCode=105
 author=Abhishek babu
 description=Modular All-in-One mod for Galaxy M35 (Exynos 1380): Camera Pro (4K60/LOG/VDIS), Native Live Blur, Smooth 120Hz UI + GPU Booster, Safe Debloater, and extensible plugin slots (DeX / Galaxy AI).
 updateJson=https://raw.githubusercontent.com/TheBizarreAbhishek/BizarreMod-AIO/main/update.json
