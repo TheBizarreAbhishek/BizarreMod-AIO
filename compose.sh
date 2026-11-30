@@ -165,6 +165,32 @@ EOF
 
   chmod 644 "$prop_out"
   [ -x "$MODDIR/system/bin/debloater" ] && chmod 755 "$MODDIR/system/bin/debloater"
+
+  # Ensure floating_feature.xml is bind-mounted even without a KSU metamodule
+  if [ "$sys_dirty" = "1" ] && [ -f "$MODDIR/system/etc/floating_feature.xml" ]; then
+    if ! grep -q " /system/etc/floating_feature.xml " /proc/mounts 2>/dev/null; then
+      mkdir -p /dev/bizarre_ff
+      grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null || mount -t tmpfs -o mode=755 tmpfs /dev/bizarre_ff 2>/dev/null
+      cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+      chmod 644 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+      chcon u:object_r:system_file:s0 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+      mount --bind /dev/bizarre_ff/sys_ff.xml /system/etc/floating_feature.xml 2>/dev/null
+    elif grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null || [ -f /dev/bizarre_ff/sys_ff.xml ]; then
+      cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+      chmod 644 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+      chcon u:object_r:system_file:s0 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+    fi
+  fi
+  if [ "$vnd_dirty" = "1" ] && [ -f "$MODDIR/vendor/etc/floating_feature.xml" ]; then
+    if ! grep -q " /vendor/etc/floating_feature.xml " /proc/mounts 2>/dev/null; then
+      mkdir -p /dev/bizarre_ff
+      grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null || mount -t tmpfs -o mode=755 tmpfs /dev/bizarre_ff 2>/dev/null
+      cp -f "$MODDIR/vendor/etc/floating_feature.xml" /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
+      chmod 644 /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
+      chcon u:object_r:vendor_configs_file:s0 /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
+      mount --bind /dev/bizarre_ff/vnd_ff.xml /vendor/etc/floating_feature.xml 2>/dev/null
+    fi
+  fi
 }
 
 # Apply non-restart props live when toggling/installing before reboot
