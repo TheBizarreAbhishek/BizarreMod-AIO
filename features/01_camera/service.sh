@@ -13,6 +13,27 @@ P=${0%/*}
     sleep 2; t=$((t + 2))
   done
 
+  # NoMount mode: zero mount entries, skip SUSFS mount probe loop
+  NM_BIN=""
+  if [ -d /data/adb/modules/nomount ] && [ ! -f /data/adb/modules/nomount/disable ]; then
+    for _nb in /data/adb/ksu/bin/nm /data/adb/modules/nomount/bin/nm; do
+      [ -x "$_nb" ] && "$_nb" version >/dev/null 2>&1 && { NM_BIN="$_nb"; break; }
+    done
+  fi
+
+  if [ -n "$NM_BIN" ]; then
+    if grep -q " /dev/bizarrecam " /proc/1/mountinfo 2>/dev/null || ! "$NM_BIN" rule list 2>/dev/null | grep -q "/vendor/lib64/hw/camera.s5e8835.so"; then
+      sh "$P/apply.sh" --live
+    fi
+    if [ -f "$P/cam_dvfs.sh" ]; then
+      for _d in /proc/device-tree/exynos_is*/is_dvfs/table0/rear_single_video_uhd60_m2m; do
+        [ -f "$_d" ] && exit 0
+      done
+      sh "$P/cam_dvfs.sh" </dev/null >/dev/null 2>&1 &
+    fi
+    exit 0
+  fi
+
   missing_mnt=0
   susfs_mnt=0
   if ! grep -q " /vendor/lib64/hw/camera.s5e8835.so " /proc/1/mountinfo 2>/dev/null && ! grep -q " /vendor/lib64/hw/camera.s5e8835.so " /proc/self/mountinfo; then

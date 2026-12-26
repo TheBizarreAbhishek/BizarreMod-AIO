@@ -7,9 +7,19 @@ P=${0%/*}
 MOD_ROOT="/data/adb/modules/bizarre_aio"
 DEV_DIR="/dev/bizarreblur"
 
-mkdir -p "$DEV_DIR"
-if ! grep -q " $DEV_DIR tmpfs " /proc/mounts 2>/dev/null; then
-  mount -t tmpfs -o mode=755 tmpfs "$DEV_DIR" || exit 0
+NM_BIN=""
+if [ -d /data/adb/modules/nomount ] && [ ! -f /data/adb/modules/nomount/disable ]; then
+  for _nb in /data/adb/ksu/bin/nm /data/adb/modules/nomount/bin/nm; do
+    [ -x "$_nb" ] && "$_nb" version >/dev/null 2>&1 && { NM_BIN="$_nb"; break; }
+  done
+fi
+
+if [ -z "$NM_BIN" ]; then
+  mkdir -p "$DEV_DIR"
+  if ! grep -q " $DEV_DIR tmpfs " /proc/mounts 2>/dev/null; then
+    mount -t tmpfs -o mode=755 tmpfs "$DEV_DIR" || exit 0
+    mount --make-private "$DEV_DIR" 2>/dev/null
+  fi
 fi
 
 mount_bin() {
@@ -18,6 +28,15 @@ mount_bin() {
   [ -f "$src" ] || src="$MOD_ROOT/system/$rel"
   [ -f "$src" ] || return 0
   [ -f "$target" ] || return 0
+
+  if [ -n "$NM_BIN" ]; then
+    chmod "$mode" "$src" 2>/dev/null
+    chown "$owner" "$src" 2>/dev/null
+    chcon "$ctx" "$src" 2>/dev/null
+    "$NM_BIN" rule del "$target" >/dev/null 2>&1 || true
+    "$NM_BIN" rule add "$target" "$src" >/dev/null 2>&1 || true
+    return 0
+  fi
 
   local base
   base=$(basename "$target")
@@ -28,6 +47,7 @@ mount_bin() {
 
   if ! grep -q " $target " /proc/mounts 2>/dev/null; then
     mount --bind "$DEV_DIR/$base" "$target" 2>/dev/null
+    mount --make-private "$target" 2>/dev/null
   fi
 }
 

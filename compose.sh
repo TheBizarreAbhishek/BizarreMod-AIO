@@ -166,33 +166,72 @@ EOF
   chmod 644 "$prop_out"
   [ -x "$MODDIR/system/bin/debloater" ] && chmod 755 "$MODDIR/system/bin/debloater"
 
-  # Ensure floating_feature.xml is bind-mounted even without a KSU metamodule
-  if [ "$sys_dirty" = "1" ] && [ -f "$MODDIR/system/etc/floating_feature.xml" ]; then
-    if ! grep -q " /system/etc/floating_feature.xml " /proc/mounts 2>/dev/null; then
-      mkdir -p /dev/bizarre_ff
-      grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null || mount -t tmpfs -o mode=755 tmpfs /dev/bizarre_ff 2>/dev/null
-      cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarre_ff/sys_ff.xml 2>/dev/null
-      chmod 644 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
-      chcon u:object_r:system_file:s0 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
-      mount --bind /dev/bizarre_ff/sys_ff.xml /system/etc/floating_feature.xml 2>/dev/null
-    elif [ -f /dev/bizarrecam/ff.xml ]; then
-      cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarrecam/ff.xml 2>/dev/null
-      chmod 644 /dev/bizarrecam/ff.xml 2>/dev/null
-      chcon u:object_r:system_file:s0 /dev/bizarrecam/ff.xml 2>/dev/null
-    elif grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null || [ -f /dev/bizarre_ff/sys_ff.xml ]; then
-      cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarre_ff/sys_ff.xml 2>/dev/null
-      chmod 644 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
-      chcon u:object_r:system_file:s0 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
-    fi
+  # Prefer NoMount VFS redirection when available (zero mount entries / zero peer group gaps)
+  local NM_BIN=""
+  if [ -d /data/adb/modules/nomount ] && [ ! -f /data/adb/modules/nomount/disable ]; then
+    for _nb in /data/adb/ksu/bin/nm /data/adb/modules/nomount/bin/nm; do
+      [ -x "$_nb" ] && { NM_BIN="$_nb"; break; }
+    done
   fi
-  if [ "$vnd_dirty" = "1" ] && [ -f "$MODDIR/vendor/etc/floating_feature.xml" ]; then
-    if ! grep -q " /vendor/etc/floating_feature.xml " /proc/mounts 2>/dev/null; then
-      mkdir -p /dev/bizarre_ff
-      grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null || mount -t tmpfs -o mode=755 tmpfs /dev/bizarre_ff 2>/dev/null
-      cp -f "$MODDIR/vendor/etc/floating_feature.xml" /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
-      chmod 644 /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
-      chcon u:object_r:vendor_configs_file:s0 /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
-      mount --bind /dev/bizarre_ff/vnd_ff.xml /vendor/etc/floating_feature.xml 2>/dev/null
+
+  if [ -n "$NM_BIN" ]; then
+    # Clean up any legacy /dev/bizarre_ff bind mounts from older versions
+    for _ff_t in /system/etc/floating_feature.xml /vendor/etc/floating_feature.xml; do
+      if grep -q " $_ff_t " /proc/1/mountinfo 2>/dev/null || grep -q " $_ff_t " /proc/mounts 2>/dev/null; then
+        "$NM_BIN" rule del "$_ff_t" >/dev/null 2>&1 || true
+        nsenter -t 1 -m -- umount -l "$_ff_t" 2>/dev/null || umount -l "$_ff_t" 2>/dev/null
+      fi
+    done
+    if grep -q " /dev/bizarre_ff " /proc/1/mountinfo 2>/dev/null || grep -q " /dev/bizarre_ff " /proc/mounts 2>/dev/null; then
+      nsenter -t 1 -m -- umount -l /dev/bizarre_ff 2>/dev/null || umount -l /dev/bizarre_ff 2>/dev/null
+    fi
+    rm -rf /dev/bizarre_ff 2>/dev/null
+
+    if [ "$sys_dirty" = "1" ] && [ -f "$MODDIR/system/etc/floating_feature.xml" ]; then
+      "$NM_BIN" rule del /system/etc/floating_feature.xml >/dev/null 2>&1 || true
+      "$NM_BIN" rule add /system/etc/floating_feature.xml "$MODDIR/system/etc/floating_feature.xml" >/dev/null 2>&1 || true
+    fi
+    if [ "$vnd_dirty" = "1" ] && [ -f "$MODDIR/vendor/etc/floating_feature.xml" ]; then
+      "$NM_BIN" rule del /vendor/etc/floating_feature.xml >/dev/null 2>&1 || true
+      "$NM_BIN" rule add /vendor/etc/floating_feature.xml "$MODDIR/vendor/etc/floating_feature.xml" >/dev/null 2>&1 || true
+    fi
+  else
+    # Fallback: bind-mount privately (avoid SUSFS shared:200000 peer group gaps)
+    if [ "$sys_dirty" = "1" ] && [ -f "$MODDIR/system/etc/floating_feature.xml" ]; then
+      if ! grep -q " /system/etc/floating_feature.xml " /proc/mounts 2>/dev/null; then
+        mkdir -p /dev/bizarre_ff
+        if ! grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null; then
+          mount -t tmpfs -o mode=755 tmpfs /dev/bizarre_ff 2>/dev/null
+          mount --make-private /dev/bizarre_ff 2>/dev/null
+        fi
+        cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+        chmod 644 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+        chcon u:object_r:system_file:s0 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+        mount --bind /dev/bizarre_ff/sys_ff.xml /system/etc/floating_feature.xml 2>/dev/null
+        mount --make-private /system/etc/floating_feature.xml 2>/dev/null
+      elif [ -f /dev/bizarrecam/ff.xml ]; then
+        cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarrecam/ff.xml 2>/dev/null
+        chmod 644 /dev/bizarrecam/ff.xml 2>/dev/null
+        chcon u:object_r:system_file:s0 /dev/bizarrecam/ff.xml 2>/dev/null
+      elif grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null || [ -f /dev/bizarre_ff/sys_ff.xml ]; then
+        cp -f "$MODDIR/system/etc/floating_feature.xml" /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+        chmod 644 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+        chcon u:object_r:system_file:s0 /dev/bizarre_ff/sys_ff.xml 2>/dev/null
+      fi
+    fi
+    if [ "$vnd_dirty" = "1" ] && [ -f "$MODDIR/vendor/etc/floating_feature.xml" ]; then
+      if ! grep -q " /vendor/etc/floating_feature.xml " /proc/mounts 2>/dev/null; then
+        mkdir -p /dev/bizarre_ff
+        if ! grep -q " /dev/bizarre_ff tmpfs " /proc/mounts 2>/dev/null; then
+          mount -t tmpfs -o mode=755 tmpfs /dev/bizarre_ff 2>/dev/null
+          mount --make-private /dev/bizarre_ff 2>/dev/null
+        fi
+        cp -f "$MODDIR/vendor/etc/floating_feature.xml" /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
+        chmod 644 /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
+        chcon u:object_r:vendor_configs_file:s0 /dev/bizarre_ff/vnd_ff.xml 2>/dev/null
+        mount --bind /dev/bizarre_ff/vnd_ff.xml /vendor/etc/floating_feature.xml 2>/dev/null
+        mount --make-private /vendor/etc/floating_feature.xml 2>/dev/null
+      fi
     fi
   fi
 }

@@ -27,10 +27,119 @@ bind_file() {
     say "  (already bound) $dst"
   else
     $NS mount --bind "$src" "$dst" 2>>"$LOG" || { say "BIND_FAIL $dst"; return 1; }
+    $NS mount --make-private "$dst" 2>/dev/null || true
   fi
 }
 
 TARGETS="/vendor/lib64/libExynosC2H264Enc.so /vendor/lib64/libExynosC2HevcEnc.so /vendor/lib64/libExynosC2H264Dec.so /vendor/lib64/libExynosC2HevcDec.so /vendor/lib64/libExynosC2Vp9Dec.so /vendor/lib64/libexynosv4l2.so /vendor/lib64/libExynosC2ComponentStore.so /vendor/lib64/hw/camera.s5e8835.so /vendor/lib64/libsamsungcamerahwl_impl.so /vendor/etc/media_codecs_c2.xml /vendor/etc/media_codecs_performance_c2.xml /system/cameradata/camera-feature.xml /system/cameradata/logCubefiles /system/etc/floating_feature.xml /system/lib64/libauto-reframing-arm64-v8a.so"
+
+# Detect NoMount CLI for zero-mount VFS redirection (prevents SUSFS peer group gap 200000/200001)
+NM_BIN=""
+if [ -d /data/adb/modules/nomount ] && [ ! -f /data/adb/modules/nomount/disable ]; then
+  for _nb in /data/adb/ksu/bin/nm /data/adb/modules/nomount/bin/nm; do
+    [ -x "$_nb" ] && "$_nb" version >/dev/null 2>&1 && { NM_BIN="$_nb"; break; }
+  done
+fi
+
+nm_rule() {
+  src="$1"; dst="$2"; ctx="$3"
+  [ -f "$src" ] || return 1
+  chmod 644 "$src" 2>/dev/null
+  chcon "$(ctxof "$dst" "$ctx")" "$src" 2>>"$LOG"
+  "$NM_BIN" rule del "$dst" >/dev/null 2>&1 || true
+  "$NM_BIN" rule add "$dst" "$src" >>"$LOG" 2>&1 || { say "NM_FAIL $dst"; return 1; }
+  return 0
+}
+
+restart_cam_stack() {
+  pkill -f 'samsung.hardware.media.c2' 2>/dev/null
+  pkill -f 'android.hardware.media.omx' 2>/dev/null
+  pkill -f '[m]ediaserver' 2>/dev/null
+  pkill -f '[v]endor.samsung.hardware.camera.provider' 2>/dev/null
+  pkill -f '[c]ameraserver' 2>/dev/null
+  am force-stop com.sec.android.app.camera 2>/dev/null
+  am force-stop com.google.android.youtube 2>/dev/null
+}
+
+cleanup_legacy_mounts() {
+  Z=$(ps -A | grep -E ' zygote64$' | head -1 | awk '{print $2}')
+  for t in $TARGETS /dev/bizarrecam /dev/bizarre_ff; do
+    [ -n "$NM_BIN" ] && "$NM_BIN" rule del "$t" >/dev/null 2>&1 || true
+    $NS umount -l "$t" 2>/dev/null
+    [ -n "$Z" ] && /system/bin/nsenter -t "$Z" -m -- umount -l "$t" 2>/dev/null
+  done
+  rm -rf /dev/bizarrecam /dev/bizarre_ff 2>/dev/null
+}
+
+if [ -n "$NM_BIN" ]; then
+  # Ensure all payload files exist
+  for f in libExynosC2H264Enc.so libExynosC2HevcEnc.so libExynosC2H264Dec.so libExynosC2HevcDec.so libExynosC2Vp9Dec.so libexynosv4l2.so libExynosC2ComponentStore.so camera.s5e8835.so libsamsungcamerahwl_impl.so camera-feature.xml media_codecs_c2.xml media_codecs_performance_c2.xml 3DLUT.cube; do
+    [ -f "$P/cam/$f" ] || { say "ERR: missing payload $f"; exit 1; }
+  done
+
+  # Clean any legacy bind mounts so /proc/1/mountinfo has zero shared:200000/200001 entries
+  had_legacy=0
+  if ismnt "$STG" || ismnt /vendor/lib64/hw/camera.s5e8835.so; then
+    had_legacy=1
+    restart_cam_stack
+    cleanup_legacy_mounts
+  fi
+
+  ok=1
+  for f in libExynosC2H264Enc.so libExynosC2HevcEnc.so libExynosC2H264Dec.so libExynosC2HevcDec.so libExynosC2Vp9Dec.so libexynosv4l2.so libExynosC2ComponentStore.so; do
+    nm_rule "$P/cam/$f" "/vendor/lib64/$f" u:object_r:vendor_file:s0 || ok=0
+  done
+  [ "$ok" = 1 ] && say LIBS_OK || say LIBS_FAIL
+
+  mc_ok=1
+  for f in media_codecs_c2.xml media_codecs_performance_c2.xml; do
+    nm_rule "$P/cam/$f" "/vendor/etc/$f" u:object_r:vendor_configs_file:s0 || mc_ok=0
+  done
+  [ "$mc_ok" = 1 ] && say CODECS_OK || say CODECS_FAIL
+
+  nm_rule "$P/cam/camera.s5e8835.so" /vendor/lib64/hw/camera.s5e8835.so u:object_r:vendor_file:s0 && say HAL_OK || say HAL_FAIL
+  nm_rule "$P/cam/libsamsungcamerahwl_impl.so" /vendor/lib64/libsamsungcamerahwl_impl.so u:object_r:vendor_file:s0 && say HWL_OK || say HWL_FAIL
+  nm_rule "$P/cam/camera-feature.xml" /system/cameradata/camera-feature.xml u:object_r:system_file:s0 && say XML_OK || say XML_FAIL
+
+  REFRAME_SRC="$P/overlay_system/lib64/libauto-reframing-arm64-v8a.so"
+  if [ -f "$REFRAME_SRC" ] && [ -f /system/lib64/libauto-reframing-arm64-v8a.so ]; then
+    nm_rule "$REFRAME_SRC" /system/lib64/libauto-reframing-arm64-v8a.so u:object_r:system_lib_file:s0 && say REFRAME_OK || say REFRAME_FAIL
+  fi
+
+  C=/system/cameradata/logCubefiles
+  if [ -d "$C" ]; then
+    chcon "$(ls -dZ "$C" 2>/dev/null | cut -d' ' -f1)" "$P/cam/3DLUT.cube" 2>>"$LOG"
+    chmod 644 "$P/cam/3DLUT.cube" 2>/dev/null
+    "$NM_BIN" rule del "$C" >/dev/null 2>&1 || true
+    "$NM_BIN" rule del "$C/3DLUT.cube" >/dev/null 2>&1 || true
+    "$NM_BIN" rule add "$C/3DLUT.cube" "$P/cam/3DLUT.cube" >>"$LOG" 2>&1 && say CUBE_OK || say CUBE_FAIL
+    rm -rf "$P/lcf_nm" 2>/dev/null
+  fi
+
+  COMPOSED_FF="$SUITE_DIR/system/etc/floating_feature.xml"
+  if [ -f "$COMPOSED_FF" ] && [ -f "$FF" ]; then
+    if ismnt "$FF"; then
+      "$NM_BIN" rule del "$FF" >/dev/null 2>&1 || true
+      $NS umount -l "$FF" 2>/dev/null
+    fi
+    nm_rule "$COMPOSED_FF" "$FF" u:object_r:system_file:s0 && say FF_OK || say FF_FAIL
+  fi
+
+  RP=$(command -v resetprop || echo /data/adb/ksu/bin/resetprop)
+  if [ -x "$RP" ]; then
+    "$RP" vendor.hal.camera.debug.uhd60.enable true 2>/dev/null && say PROP_OK
+  else
+    setprop vendor.hal.camera.debug.uhd60.enable true 2>/dev/null && say PROP_OK
+  fi
+
+  if [ "$MODE" = "--live" ] || [ "$had_legacy" = "1" ]; then
+    restart_cam_stack
+    sleep 2
+    say RESTART_OK
+  fi
+  say NOMOUNT_OK
+  exit 0
+fi
 
 has_susfs_mnt() {
   $NS sh -c '
@@ -73,7 +182,7 @@ if [ "$MODE" = "--live" ] && has_susfs_mnt && probe_normal_mnt; then
   say SUSFS_REMOUNT_OK
 fi
 
-ismnt "$STG" || $NS sh -c "mkdir -p $STG && mount -t tmpfs -o size=80M,mode=755 tmpfs $STG" 2>>"$LOG"
+ismnt "$STG" || { $NS sh -c "mkdir -p $STG && mount -t tmpfs -o size=80M,mode=755 tmpfs $STG && mount --make-private $STG" 2>>"$LOG"; }
 ismnt "$STG" || { say "ERR: tmpfs failed"; exit 1; }
 
 for f in libExynosC2H264Enc.so libExynosC2HevcEnc.so libExynosC2H264Dec.so libExynosC2HevcDec.so libExynosC2Vp9Dec.so libexynosv4l2.so libExynosC2ComponentStore.so camera.s5e8835.so libsamsungcamerahwl_impl.so camera-feature.xml media_codecs_c2.xml media_codecs_performance_c2.xml 3DLUT.cube; do
